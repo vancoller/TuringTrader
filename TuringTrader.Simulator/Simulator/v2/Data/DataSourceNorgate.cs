@@ -247,129 +247,130 @@ namespace TuringTrader.SimulatorV2
 
                 { "$DJI", Tuple.Create("Dow Jones Industrial Average Current & Past", "Dow Jones Industrial Average" ) },
             };
-            private NorgateData.DataAccess.Watchlist _watchlist;
-            private NorgateData.DataAccess.SecurityList _securityList;
-            private Dictionary<int, List<NorgateData.DataAccess.RecIndicator>> _constituency = new Dictionary<int, List<NorgateData.DataAccess.RecIndicator>>();
+            //private NorgateData.DataAccess.Watchlist _watchlist;
+            //private NorgateData.DataAccess.SecurityList _securityList;
+            //private Dictionary<int, List<NorgateData.DataAccess.RecIndicator>> _constituency = new Dictionary<int, List<NorgateData.DataAccess.RecIndicator>>();
             private Dictionary<int, int> _constituencyIndex = new Dictionary<int, int>();
             private DateTime _previousLocalClose = default;
 
             public _norgateUniverse(Algorithm algo, string universe)
             {
-                _algorithm = algo;
-                _universe = universe;
+                //_algorithm = algo;
+                //_universe = universe;
 
-                if (!_norgateNames.ContainsKey(universe))
-                    throw new Exception(String.Format("Unknown universe {0}:{1}", "norgate", universe));
+                //if (!_norgateNames.ContainsKey(universe))
+                //    throw new Exception(String.Format("Unknown universe {0}:{1}", "norgate", universe));
 
-                // NOTE: as of 2024viii01, GetWatchlist is not reentrant.
-                //       See multithreading test T200_Norgate
-                lock (_lockNorgate)
-                {
-                    // get watchlist object
-                    (var result, _watchlist) = NorgateData.DataAccess.Api.GetWatchlist(_norgateNames[universe].Item1);
+                //// NOTE: as of 2024viii01, GetWatchlist is not reentrant.
+                ////       See multithreading test T200_Norgate
+                //lock (_lockNorgate)
+                //{
+                //    // get watchlist object
+                //    (var result, _watchlist) = NorgateData.DataAccess.Api.GetWatchlist(_norgateNames[universe].Item1);
 
-                    if (!result.IsSuccess())
-                        Output.ThrowError("failed to retrieve watchlist {0}: {1}", _norgateNames[universe].Item1, result.ErrorMessage);
+                //    if (!result.IsSuccess())
+                //        Output.ThrowError("failed to retrieve watchlist {0}: {1}", _norgateNames[universe].Item1, result.ErrorMessage);
 
-                    // get all securities on that watchlist
-                    var allSecurities = (NorgateData.DataAccess.SecurityList)null;
-                    result = _watchlist.GetSecurityList(out allSecurities);
+                //    // get all securities on that watchlist
+                //    var allSecurities = (NorgateData.DataAccess.SecurityList)null;
+                //    result = _watchlist.GetSecurityList(out allSecurities);
 
-                    if (!result.IsSuccess())
-                        Output.ThrowError("failed to retrieve securities list for {0}: {1}", _norgateNames[universe].Item1, result.ErrorMessage);
+                //    if (!result.IsSuccess())
+                //        Output.ThrowError("failed to retrieve securities list for {0}: {1}", _norgateNames[universe].Item1, result.ErrorMessage);
 
-                    // get constituency time series
-                    _securityList = new NorgateData.DataAccess.SecurityList();
-                    foreach (var security in allSecurities)
-                    {
-                        (result, var rawTimeSeries) = NorgateData.DataAccess.Api.GetIndexConstituentTimeSeries(
-                            security.AssetId, _norgateNames[_universe].Item2,
-                            TimeZoneInfo.ConvertTime((DateTime)_algorithm.TradingCalendar.StartDate, _algorithm.TradingCalendar.ExchangeTimeZone).Date,
-                            TimeZoneInfo.ConvertTime((DateTime)_algorithm.TradingCalendar.EndDate, _algorithm.TradingCalendar.ExchangeTimeZone).Date,
-                            NorgateData.DataAccess.PaddingType.AllCalendarDays);
-                        //-1); // limit
+                //    // get constituency time series
+                //    _securityList = new NorgateData.DataAccess.SecurityList();
+                //    foreach (var security in allSecurities)
+                //    {
+                //        (result, var rawTimeSeries) = NorgateData.DataAccess.Api.GetIndexConstituentTimeSeries(
+                //            security.AssetId, _norgateNames[_universe].Item2,
+                //            TimeZoneInfo.ConvertTime((DateTime)_algorithm.TradingCalendar.StartDate, _algorithm.TradingCalendar.ExchangeTimeZone).Date,
+                //            TimeZoneInfo.ConvertTime((DateTime)_algorithm.TradingCalendar.EndDate, _algorithm.TradingCalendar.ExchangeTimeZone).Date,
+                //            NorgateData.DataAccess.PaddingType.AllCalendarDays);
+                //        //-1); // limit
 
-                        if (!result.IsSuccess())
-                            Output.ThrowError("failed to retrieve constituent time series for {0}: {1}", security.Symbol, result.ErrorMessage);
+                //        if (!result.IsSuccess())
+                //            Output.ThrowError("failed to retrieve constituent time series for {0}: {1}", security.Symbol, result.ErrorMessage);
 
-                        // NOTE: the constituency time series occupy a lot of memory.
-                        //       we compress the data here by removing unnecessary
-                        //       series and time stamps.
-                        if (rawTimeSeries.Count > 0)
-                        {
-                            // NOTE: constituency time series may apruptly end with a '1'.
-                            //       When we evaluate this series later, this leads to the
-                            //       asset being stuck. To prevent this, we add a '0' at
-                            //       the end of the series.
-                            rawTimeSeries.Add(new NorgateData.DataAccess.RecIndicator
-                            {
-                                Date = rawTimeSeries.Last().Date + TimeSpan.FromDays(1),
-                                Value = 0,
-                            });
+                //        // NOTE: the constituency time series occupy a lot of memory.
+                //        //       we compress the data here by removing unnecessary
+                //        //       series and time stamps.
+                //        if (rawTimeSeries.Count > 0)
+                //        {
+                //            // NOTE: constituency time series may apruptly end with a '1'.
+                //            //       When we evaluate this series later, this leads to the
+                //            //       asset being stuck. To prevent this, we add a '0' at
+                //            //       the end of the series.
+                //            rawTimeSeries.Add(new NorgateData.DataAccess.RecIndicator
+                //            {
+                //                Date = rawTimeSeries.Last().Date + TimeSpan.FromDays(1),
+                //                Value = 0,
+                //            });
 
-                            var prevValue = (double?)47.11; // valid values are 0 and 1
-                            var timeSeries = new List<NorgateData.DataAccess.RecIndicator>();
-                            foreach (var t in rawTimeSeries)
-                            {
-                                if (t.Value != prevValue)
-                                {
-                                    prevValue = t.Value;
-                                    timeSeries.Add(t);
-                                }
-                            }
+                //            var prevValue = (double?)47.11; // valid values are 0 and 1
+                //            var timeSeries = new List<NorgateData.DataAccess.RecIndicator>();
+                //            foreach (var t in rawTimeSeries)
+                //            {
+                //                if (t.Value != prevValue)
+                //                {
+                //                    prevValue = t.Value;
+                //                    timeSeries.Add(t);
+                //                }
+                //            }
 
-                            _constituency[security.AssetId] = timeSeries;
-                            _securityList.Add(security);
-                        }
-                    }
-                }
+                //            _constituency[security.AssetId] = timeSeries;
+                //            _securityList.Add(security);
+                //        }
+                //    }
+                //}
             }
 
             public HashSet<string> Constituents()
             {
-                var localClose = _algorithm.SimDate;
-                var exchangeTime = TimeZoneInfo.ConvertTime(localClose, _algorithm.TradingCalendar.ExchangeTimeZone);
+                return new HashSet<string>();
+                //var localClose = _algorithm.SimDate;
+                //var exchangeTime = TimeZoneInfo.ConvertTime(localClose, _algorithm.TradingCalendar.ExchangeTimeZone);
 
-                // reset time series
-                // NOTE: this should only happen when the simloop is reentered,
-                //       most likely through the use of a lambda-function indicator.
-                if (_previousLocalClose == default || localClose < _previousLocalClose)
-                {
-                    foreach (var security in _securityList)
-                        _constituencyIndex[security.AssetId] = 0;
-                }
-                _previousLocalClose = localClose;
+                //// reset time series
+                //// NOTE: this should only happen when the simloop is reentered,
+                ////       most likely through the use of a lambda-function indicator.
+                //if (_previousLocalClose == default || localClose < _previousLocalClose)
+                //{
+                //    foreach (var security in _securityList)
+                //        _constituencyIndex[security.AssetId] = 0;
+                //}
+                //_previousLocalClose = localClose;
 
-                // advance time series
-                foreach (var id in _securityList.Select(s => s.AssetId))
-                {
-                    while (_constituencyIndex[id] < _constituency[id].Count - 1
-                    && _constituency[id][_constituencyIndex[id] + 1].Date < exchangeTime.Date)
-                    {
-                        _constituencyIndex[id]++;
-                    }
-                }
+                //// advance time series
+                //foreach (var id in _securityList.Select(s => s.AssetId))
+                //{
+                //    while (_constituencyIndex[id] < _constituency[id].Count - 1
+                //    && _constituency[id][_constituencyIndex[id] + 1].Date < exchangeTime.Date)
+                //    {
+                //        _constituencyIndex[id]++;
+                //    }
+                //}
 
-                // collect constituents
-                var constituents = new HashSet<string>();
-                foreach (var security in _securityList)
-                {
-                    var id = security.AssetId;
-                    if (_constituency[id][_constituencyIndex[id]].Date <= exchangeTime
-                    && _constituency[id][_constituencyIndex[id]].Value != 0)
-                    {
-                        constituents.Add("norgate:" + security.Symbol);
-                    }
-                }
+                //// collect constituents
+                //var constituents = new HashSet<string>();
+                //foreach (var security in _securityList)
+                //{
+                //    var id = security.AssetId;
+                //    if (_constituency[id][_constituencyIndex[id]].Date <= exchangeTime
+                //    && _constituency[id][_constituencyIndex[id]].Value != 0)
+                //    {
+                //        constituents.Add("norgate:" + security.Symbol);
+                //    }
+                //}
 
-                // NOTE: we have observed issues with the constituent list being
-                //       empty here, leading to incorrect portfolio allocations.
-                //       On 02/03/2025, we changed behavior here, to throw an error
-                //       instead of simply printing a warning.
-                if (constituents.Count == 0)
-                    Output.ThrowError(string.Format("No constituents for universe {0} on {1:MM/dd/yyyy}", _universe, _algorithm.SimDate));
+                //// NOTE: we have observed issues with the constituent list being
+                ////       empty here, leading to incorrect portfolio allocations.
+                ////       On 02/03/2025, we changed behavior here, to throw an error
+                ////       instead of simply printing a warning.
+                //if (constituents.Count == 0)
+                //    Output.ThrowError(string.Format("No constituents for universe {0} on {1:MM/dd/yyyy}", _universe, _algorithm.SimDate));
 
-                return constituents;
+                //return constituents;
             }
         }
         #endregion
@@ -384,126 +385,128 @@ namespace TuringTrader.SimulatorV2
 
         private static List<BarType<OHLCV>> NorgateLoadData(Algorithm owner, Dictionary<DataSourceParam, string> info)
         {
-            var tradingDays = owner.TradingCalendar.TradingDays;
-            var startDate = tradingDays.First();
-            var endDate = tradingDays
-                .Where(t => t <= DateTime.Now)
-                .Last();
+            return new List<BarType<OHLCV>>();
+//            var tradingDays = owner.TradingCalendar.TradingDays;
+//            var startDate = tradingDays.First();
+//            var endDate = tradingDays
+//                .Where(t => t <= DateTime.Now)
+//                .Last();
 
-            // lock while running Norgate's Data Updater.
-            // this solution was introduced after observing the following error:
-            // failed to load data for COP: Unable to obtain a read lock on
-            // database is not available - this is a temporary issue due to
-            // a high volume of critical writes to a particular database
+//            // lock while running Norgate's Data Updater.
+//            // this solution was introduced after observing the following error:
+//            // failed to load data for COP: Unable to obtain a read lock on
+//            // database is not available - this is a temporary issue due to
+//            // a high volume of critical writes to a particular database
 
-            // NOTE: DataSource._loadDataHelper contains retry logic
+//            // NOTE: DataSource._loadDataHelper contains retry logic
 
-            lock (_lockNorgate)
-            {
-                // this will block while inside RunNDU()
-            }
+//            lock (_lockNorgate)
+//            {
+//                // this will block while inside RunNDU()
+//            }
 
-            //if (!NorgateHelpers.IsNorgateDataApiAvailable)
-            //    Output.ThrowError("Norgate Data Updater not installed");
+//            //if (!NorgateHelpers.IsNorgateDataApiAvailable)
+//            //    Output.ThrowError("Norgate Data Updater not installed");
 
-            //--- run NDU as required
-#if false
-            // this should work, but seems broken as of 01/09/2019
-            // confirmed broken 12/25/2022
-            // confirmed broken 06/11/2024
-            DateTime dbTimeStamp = NorgateData.DataAccess.Api.LastDatabaseUpdateTime;
-#else
-            var exchangeTimeZone = TimeZoneInfo.FindSystemTimeZoneById(info[DataSourceParam.timezone]);
-            var timeOfDay = DateTime.Parse(info[DataSourceParam.time]).TimeOfDay;
+//            //--- run NDU as required
+//#if false
+//            // this should work, but seems broken as of 01/09/2019
+//            // confirmed broken 12/25/2022
+//            // confirmed broken 06/11/2024
+//            DateTime dbTimeStamp = NorgateData.DataAccess.Api.LastDatabaseUpdateTime;
+//#else
+//            var exchangeTimeZone = TimeZoneInfo.FindSystemTimeZoneById(info[DataSourceParam.timezone]);
+//            var timeOfDay = DateTime.Parse(info[DataSourceParam.time]).TimeOfDay;
 
-            (var p, var q) = NorgateData.DataAccess.Api.GetData(
-                "$SPX",
-                DateTime.Now - TimeSpan.FromDays(5), DateTime.Now + TimeSpan.FromDays(5),
-                NorgateData.DataAccess.PaddingType.AllMarketDays,
-                NorgateData.DataAccess.AdjustmentType.TotalReturn,
-                -1, // limit
-                "D", // interval
-                true, // showIncompleteBar
-                false); // forceZeroVolumeOnSuspendedBars
+//            (var p, var q) = NorgateData.DataAccess.Api.GetData(
+//                "$SPX",
+//                DateTime.Now - TimeSpan.FromDays(5), DateTime.Now + TimeSpan.FromDays(5),
+//                NorgateData.DataAccess.PaddingType.AllMarketDays,
+//                NorgateData.DataAccess.AdjustmentType.TotalReturn,
+//                -1, // limit
+//                "D", // interval
+//                true, // showIncompleteBar
+//                false); // forceZeroVolumeOnSuspendedBars
 
-            // NOTE: we don't test for success here, as we will get an error,
-            //       if the database hasn't been updated in a long time.
+//            // NOTE: we don't test for success here, as we will get an error,
+//            //       if the database hasn't been updated in a long time.
 
-            DateTime dbLastQuote = q.Count > 0
-                ? q
-                    .Select(ohlc => ohlc.Date)
-                    .OrderByDescending(d => d)
-                    .First()
-                    .Date + timeOfDay
-                : default(DateTime);
+//            DateTime dbLastQuote = q.Count > 0
+//                ? q
+//                    .Select(ohlc => ohlc.Date)
+//                    .OrderByDescending(d => d)
+//                    .First()
+//                    .Date + timeOfDay
+//                : default(DateTime);
 
-            var dbTimeStamp = TimeZoneInfo.ConvertTimeToUtc(dbLastQuote, exchangeTimeZone).ToLocalTime();
-#endif
+//            var dbTimeStamp = TimeZoneInfo.ConvertTimeToUtc(dbLastQuote, exchangeTimeZone).ToLocalTime();
+//#endif
 
-            if (endDate > dbTimeStamp && GlobalSettings.NduAutoUpdate)
-                NorgateHelpers.RunNDU();
+//            if (endDate > dbTimeStamp && GlobalSettings.NduAutoUpdate)
+//                NorgateHelpers.RunNDU();
 
-            //--- retrieve data from Norgate
-            (var result, var norgateData) = NorgateData.DataAccess.Api.GetData(
-                info[DataSourceParam.symbolNorgate],
-                startDate, endDate,
-                NorgateData.DataAccess.PaddingType.AllMarketDays,
-                NorgateData.DataAccess.AdjustmentType.TotalReturn,
-                -1, // limit
-                "D", // interval
-                true, // showIncompleteBar
-                false); // forceZeroVolumeOnSuspendedBars
+//            //--- retrieve data from Norgate
+//            (var result, var norgateData) = NorgateData.DataAccess.Api.GetData(
+//                info[DataSourceParam.symbolNorgate],
+//                startDate, endDate,
+//                NorgateData.DataAccess.PaddingType.AllMarketDays,
+//                NorgateData.DataAccess.AdjustmentType.TotalReturn,
+//                -1, // limit
+//                "D", // interval
+//                true, // showIncompleteBar
+//                false); // forceZeroVolumeOnSuspendedBars
 
-            if (!result.IsSuccess())
-                Output.ThrowError("failed to load data for {0}: {1}", info[DataSourceParam.symbolNorgate], result.ErrorMessage);
+//            if (!result.IsSuccess())
+//                Output.ThrowError("failed to load data for {0}: {1}", info[DataSourceParam.symbolNorgate], result.ErrorMessage);
 
-            //--- copy to TuringTrader bars
-            var bars = new List<BarType<OHLCV>>();
-            //var exchangeTimeZone = TimeZoneInfo.FindSystemTimeZoneById(info[DataSourceParam.timezone]);
-            //var timeOfDay = DateTime.Parse(info[DataSourceParam.time]).TimeOfDay;
+//            //--- copy to TuringTrader bars
+//            var bars = new List<BarType<OHLCV>>();
+//            //var exchangeTimeZone = TimeZoneInfo.FindSystemTimeZoneById(info[DataSourceParam.timezone]);
+//            //var timeOfDay = DateTime.Parse(info[DataSourceParam.time]).TimeOfDay;
 
-            foreach (var ohlcv in norgateData)
-            {
-                // Norgate bars only have dates, no time.
-                // We add the time from the data source descriptor,
-                // and convert it to the local timezone.
-                var dateTimeAtExchange = ohlcv.Date.Date + timeOfDay;
-                var dateTimeLocal = TimeZoneInfo.ConvertTimeToUtc(dateTimeAtExchange, exchangeTimeZone).ToLocalTime();
+//            foreach (var ohlcv in norgateData)
+//            {
+//                // Norgate bars only have dates, no time.
+//                // We add the time from the data source descriptor,
+//                // and convert it to the local timezone.
+//                var dateTimeAtExchange = ohlcv.Date.Date + timeOfDay;
+//                var dateTimeLocal = TimeZoneInfo.ConvertTimeToUtc(dateTimeAtExchange, exchangeTimeZone).ToLocalTime();
 
-                bars.Add(new BarType<OHLCV>(
-                    dateTimeLocal,
-                    new OHLCV(
-                        (double)ohlcv.Open,
-                        (double)ohlcv.High,
-                        (double)ohlcv.Low,
-                        (double)ohlcv.Close,
-                        (double)ohlcv.Volume)));
-            }
+//                bars.Add(new BarType<OHLCV>(
+//                    dateTimeLocal,
+//                    new OHLCV(
+//                        (double)ohlcv.Open,
+//                        (double)ohlcv.High,
+//                        (double)ohlcv.Low,
+//                        (double)ohlcv.Close,
+//                        (double)ohlcv.Volume)));
+//            }
 
-            return bars;
+//            return bars;
         }
 
         private static TimeSeriesAsset.MetaType NorgateLoadMeta(Algorithm owner, Dictionary<DataSourceParam, string> info)
         {
-            //var makeSureWeLoadNorgateDll = new NorgateLoaderObject();
+            return new TimeSeriesAsset.MetaType();
+            ////var makeSureWeLoadNorgateDll = new NorgateLoaderObject();
 
-            lock (_lockNorgate)
-            {
-                // this will block while inside RunNDU()
-            }
+            //lock (_lockNorgate)
+            //{
+            //    // this will block while inside RunNDU()
+            //}
 
-            var ticker = info[DataSourceParam.symbolNorgate];
-            (var result, var description) = NorgateData.DataAccess.Api.GetSecurityName(ticker);
-            if (!result.IsSuccess())
-                Output.ThrowError("failed to load meta for {0}: {1}", info[DataSourceParam.symbolNorgate], result.ErrorMessage);
+            //var ticker = info[DataSourceParam.symbolNorgate];
+            //(var result, var description) = NorgateData.DataAccess.Api.GetSecurityName(ticker);
+            //if (!result.IsSuccess())
+            //    Output.ThrowError("failed to load meta for {0}: {1}", info[DataSourceParam.symbolNorgate], result.ErrorMessage);
 
-            var meta = new TimeSeriesAsset.MetaType
-            {
-                Ticker = ticker,
-                Description = description,
-            };
+            //var meta = new TimeSeriesAsset.MetaType
+            //{
+            //    Ticker = ticker,
+            //    Description = description,
+            //};
 
-            return meta;
+            //return meta;
         }
 
         private static Tuple<List<BarType<OHLCV>>, TimeSeriesAsset.MetaType> NorgateGetAsset(Algorithm owner, Dictionary<DataSourceParam, string> info)

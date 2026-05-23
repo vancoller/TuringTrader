@@ -209,108 +209,109 @@ namespace TuringTrader.Simulator
 
         private class DataSourceNorgate : DataSource
         {
-            #region internal data
-            private static object _lockNorgate = SimulatorV2.DataSource._lockNorgate; // new object();
-            #endregion
-            #region internal helpers
-            private void SetName()
-            {
-                lock (_lockNorgate)
-                {
-                    // no proper name given, try to retrieve from Norgate
-                    string ticker = Info[DataSourceParam.symbolNorgate];
-                    (var result, Info[DataSourceParam.name]) = NorgateData.DataAccess.Api.GetSecurityName(ticker);
+            //#region internal data
+            //private static object _lockNorgate = SimulatorV2.DataSource._lockNorgate; // new object();
+            //#endregion
+            //#region internal helpers
+            //private void SetName()
+            //{
+            //    lock (_lockNorgate)
+            //    {
+            //        // no proper name given, try to retrieve from Norgate
+            //        string ticker = Info[DataSourceParam.symbolNorgate];
+            //        (var result, Info[DataSourceParam.name]) = NorgateData.DataAccess.Api.GetSecurityName(ticker);
 
-                    if (!result.IsSuccess())
-                        Output.ThrowError("failed to retrieve meta for {0}: {1}", ticker, result.ErrorMessage);
-                }
+            //        if (!result.IsSuccess())
+            //            Output.ThrowError("failed to retrieve meta for {0}: {1}", ticker, result.ErrorMessage);
+            //    }
             }
             private Bar CreateBar(NorgateData.DataAccess.RecOHLC norgate, double priceMultiplier)
             {
-                DateTime barTime = norgate.Date.Date
-                    + DateTime.Parse(Info[DataSourceParam.time]).TimeOfDay;
+            return null;
+                //DateTime barTime = norgate.Date.Date
+                //    + DateTime.Parse(Info[DataSourceParam.time]).TimeOfDay;
 
-                return new Bar(
-                                Info[DataSourceParam.ticker], barTime,
-                                (double)norgate.Open * priceMultiplier,
-                                (double)norgate.High * priceMultiplier,
-                                (double)norgate.Low * priceMultiplier,
-                                (double)norgate.Close * priceMultiplier,
-                                (long)norgate.Volume, true,
-                                0.0, 0.0, 0, 0, false,
-                                default(DateTime), 0.0, false);
+                //return new Bar(
+                //                Info[DataSourceParam.ticker], barTime,
+                //                (double)norgate.Open * priceMultiplier,
+                //                (double)norgate.High * priceMultiplier,
+                //                (double)norgate.Low * priceMultiplier,
+                //                (double)norgate.Close * priceMultiplier,
+                //                (long)norgate.Volume, true,
+                //                0.0, 0.0, 0, 0, false,
+                //                default(DateTime), 0.0, false);
             }
             private void LoadData(List<Bar> data, DateTime startTime, DateTime endTime)
             {
-                lock (_lockNorgate)
-                {
-                    if (!NorgateHelpers.IsNorgateDataApiAvailable)
-                        throw new Exception(string.Format("{0}: Norgate Data Updater not installed", GetType().Name));
+//                lock (_lockNorgate)
+//                {
+//                    if (!NorgateHelpers.IsNorgateDataApiAvailable)
+//                        throw new Exception(string.Format("{0}: Norgate Data Updater not installed", GetType().Name));
 
-                    //--- run NDU as required
-#if false
-                    // this should work, but seems broken as of 01/09/2019
-                    // confirmed broken as of 02/10/2023
-                    DateTime dbTimeStamp = NDU.Api.LastDatabaseUpdateTime;
-#else
-                    (var p, var q) = NorgateData.DataAccess.Api.GetData(
-                        "$SPX",
-                        DateTime.Now - TimeSpan.FromDays(5),
-                        DateTime.Now + TimeSpan.FromDays(5),
-                        NorgateData.DataAccess.PaddingType.AllMarketDays,
-                        NorgateData.DataAccess.AdjustmentType.TotalReturn,
-                        -1, // limit
-                        "D", // interval
-                        true, // showIncompleteBar
-                        false); // forceZeroVolumeOnSuspendedBars
+//                    //--- run NDU as required
+//#if false
+//                    // this should work, but seems broken as of 01/09/2019
+//                    // confirmed broken as of 02/10/2023
+//                    DateTime dbTimeStamp = NDU.Api.LastDatabaseUpdateTime;
+//#else
+//                    (var p, var q) = NorgateData.DataAccess.Api.GetData(
+//                        "$SPX",
+//                        DateTime.Now - TimeSpan.FromDays(5),
+//                        DateTime.Now + TimeSpan.FromDays(5),
+//                        NorgateData.DataAccess.PaddingType.AllMarketDays,
+//                        NorgateData.DataAccess.AdjustmentType.TotalReturn,
+//                        -1, // limit
+//                        "D", // interval
+//                        true, // showIncompleteBar
+//                        false); // forceZeroVolumeOnSuspendedBars
 
-                    //if (!result.IsSuccess())
-                    //    Output.ThrowError("failed to retrieve data for {0}: {1}", "$SPX", result.ErrorMessage);
+//                    //if (!result.IsSuccess())
+//                    //    Output.ThrowError("failed to retrieve data for {0}: {1}", "$SPX", result.ErrorMessage);
 
-                    DateTime dbTimeStamp = q.Count > 0
-                        ? q
-                            .Select(ohlc => ohlc.Date)
-                            .OrderByDescending(d => d)
-                            .First()
-                        : default(DateTime);
-#endif
+//                    DateTime dbTimeStamp = q.Count > 0
+//                        ? q
+//                            .Select(ohlc => ohlc.Date)
+//                            .OrderByDescending(d => d)
+//                            .First()
+//                        : default(DateTime);
+//#endif
 
-                    if (endTime > dbTimeStamp && GlobalSettings.NduAutoUpdate)
-                        NorgateHelpers.RunNDU();
+//                    if (endTime > dbTimeStamp && GlobalSettings.NduAutoUpdate)
+//                        NorgateHelpers.RunNDU();
 
-                    //--- get data from Norgate
-                    (var result, var norgateData) = NorgateData.DataAccess.Api.GetData(
-                        Info[DataSourceParam.symbolNorgate],
-                        startTime, endTime,
-                        NorgateData.DataAccess.PaddingType.AllMarketDays,
-                        GlobalSettings.AdjustForDividends
-                            ? NorgateData.DataAccess.AdjustmentType.TotalReturn
-                            : NorgateData.DataAccess.AdjustmentType.CapitalSpecial,
-                        -1, // limit
-                        "D", // interval
-                        true, // showIncompleteBar
-                        false); // forceZeroVolumeOnSuspendedBars
+//                    //--- get data from Norgate
+//                    (var result, var norgateData) = NorgateData.DataAccess.Api.GetData(
+//                        Info[DataSourceParam.symbolNorgate],
+//                        startTime, endTime,
+//                        NorgateData.DataAccess.PaddingType.AllMarketDays,
+//                        GlobalSettings.AdjustForDividends
+//                            ? NorgateData.DataAccess.AdjustmentType.TotalReturn
+//                            : NorgateData.DataAccess.AdjustmentType.CapitalSpecial,
+//                        -1, // limit
+//                        "D", // interval
+//                        true, // showIncompleteBar
+//                        false); // forceZeroVolumeOnSuspendedBars
 
-                    if (!result.IsSuccess())
-                        Output.ThrowError("failed to retrieve data for {0}: {1}", Info[DataSourceParam.symbolNorgate], result.ErrorMessage);
+//                    if (!result.IsSuccess())
+//                        Output.ThrowError("failed to retrieve data for {0}: {1}", Info[DataSourceParam.symbolNorgate], result.ErrorMessage);
 
-                    //--- copy to TuringTrader bars
-                    double priceMultiplier = Info.ContainsKey(DataSourceParam.dataUpdaterPriceMultiplier)
-                        ? Convert.ToDouble(Info[DataSourceParam.dataUpdaterPriceMultiplier])
-                        : 1.0;
+//                    //--- copy to TuringTrader bars
+//                    double priceMultiplier = Info.ContainsKey(DataSourceParam.dataUpdaterPriceMultiplier)
+//                        ? Convert.ToDouble(Info[DataSourceParam.dataUpdaterPriceMultiplier])
+//                        : 1.0;
 
-                    foreach (var ohlc in norgateData)
-                    {
-                        // Norgate bars only have dates, no time.
-                        // we need to make sure that we won't return bars
-                        // outside of the requested range, as otherwise
-                        // the simulator's IsLastBar will be incorrect
-                        Bar bar = CreateBar(ohlc, priceMultiplier);
+//                    foreach (var ohlc in norgateData)
+//                    {
+//                        // Norgate bars only have dates, no time.
+//                        // we need to make sure that we won't return bars
+//                        // outside of the requested range, as otherwise
+//                        // the simulator's IsLastBar will be incorrect
+//                        Bar bar = CreateBar(ohlc, priceMultiplier);
 
-                        if (bar.Time >= startTime && bar.Time <= endTime)
-                            data.Add(bar);
-                    }
-                }
+//                        if (bar.Time >= startTime && bar.Time <= endTime)
+//                            data.Add(bar);
+//                    }
+//                }
             }
             #endregion
 
